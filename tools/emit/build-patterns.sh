@@ -25,7 +25,7 @@ TEX="$OUT_DIR/hyph-hy.tex"
 # EVEN count ends on an inhibiting pass that removes false breaks -> precision is
 # prioritised over recall (a wrong break is a visible error; a missed break is
 # invisible). Held-out generalisation (tools/emit/holdout.mjs, 10% content-hash
-# split): recall ~98.5% / precision ~99.6% / 95.6% of words broken exactly right.
+# split): recall ~98.5% / precision ~99.7% / 95.8% of words broken exactly right.
 # (.hyb overflows Chromium's 32-bit trie at any size for this corpus, so the
 # larger pattern set costs nothing there; exceptions give exact corpus reproduction.)
 SCHEDULE=("2-4 1:2:20" "2-4 2:1:8" "2-6 1:4:8" "2-6 3:2:4" "2-8 1:2:3" "2-8 3:1:1")

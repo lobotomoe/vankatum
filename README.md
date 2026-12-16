@@ -12,6 +12,7 @@ InDesign and LaTeX.
 | աշխատանք             | աշխա-տանք                      | աշ-խա-տանք     |
 | բուրժուական          | բուրժուա-կան                   | բուր-ժու-ա-կան |
 | Երևան                | Երև-ան (wrong)                 | Ե-րևան         |
+| փաստաթղթերի          | փաստաթղթե-րի                   | փաս-տա-թղթե-րի |
 | գրել, in LibreOffice | գրել (no break)                | գը-րել         |
 
 Every Armenian hyphenator in use today (TeX, hypher, Hyphenopoly, Chromium,
@@ -19,7 +20,7 @@ Android) runs on the same 1,428 patterns, which know two rules: break before a
 single consonant between vowels, and the `և` ligature. They never break inside a
 consonant cluster, the most common case in real text. vankatum is a
 syllabification engine built from the rules of the RA Ministry of Education
-(order N 22-Ն, 2003); every file below is generated from it and tested in the
+([order N 22-Ն, 2003](https://www.arlis.am/hy/acts/19220)); every file below is generated from it and tested in the
 program it is meant for.
 
 ## Pick your tool
@@ -185,6 +186,10 @@ the one function that adds letters, by design.
   break there (`Ե-րևան`, never `Ե-րև-ան`).
 - **Marks** `՞ ՛ ՜ ՚` inside a word are skipped over and stay on their vowel.
 - **Abbreviations** in capitals (`ԵԱՀԿ`, `ՆԱՍԱ`) are never hyphenated.
+- **Compounds** are divided at the root where its first vowel is unwritten
+  (`փաստա-թղթե-րի`, `ան-վտան-գու-թյան`), from a list of roots.
+- **No break that needs a written `ը`** in plain text (`ժո-ղովրդի`, never
+  `ժո-ղովր-դի`).
 - **The epenthetic `ը`** is predicted by right-to-left syllabification
   (`Հըն-դըս-տան`, `ըս-կիզբ`, `գը-նացք`). Proper names keep an initial `ստ`,
   `սպ`, `շտ` cluster (`Ստե-փան`), as the rules require.
@@ -194,11 +199,14 @@ the one function that adds letters, by design.
 - On a gold set of cluster words vankatum gets **14/14**; the patterns everyone
   else uses get **7/14**. Reproduce with `cd benchmarks && npm install && node compare.mjs`
   ([details](docs/BENCHMARKS.md)).
-- Against Wiktionary's hand-made syllable divisions the engine matches **96.5%**
+- Against Wiktionary's hand-made syllable divisions the engine matches **96.4%**
   of 1,789 words; most of the rest are morphological divisions (`Պետ-րոս-յան`)
   and the `ե-վ` split of `և`, which it deliberately leaves out.
+- Of 110,473 breaks typed by hand in Armenian legal acts it allows **95.8%**. The
+  list of compound roots was chosen with the same acts in view
+  ([details](docs/SOURCES.md#manual-hyphenations-in-arlis-2026-12-16)).
 - The generated patterns reproduce the engine on all ~87k corpus words, and on
-  unseen words reach **98.5% recall, 99.6% precision**
+  unseen words reach **98.5% recall, 99.7% precision**
   (`node tools/emit/holdout.mjs`). A wrong break is a visible error and a missed
   one is not, so precision comes first.
 - Every build runs each file through the program that will read it: the `.dic`

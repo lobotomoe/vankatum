@@ -9,7 +9,7 @@ avoid losing track of them. Re-download everything with:
 ./scripts/fetch-references.sh
 ```
 
-Last verified: 2026-09-05.
+Last verified: 2026-12-16.
 
 ---
 
@@ -57,18 +57,56 @@ Additional **wordlist coverage** sources (different registers → better pattern
 Benchmark harness: `playground/harness/benchmark.mjs`. Compared with
 `leftmin=1/rightmin=1`, case-insensitive, `և↔եվ`-normalised, multi-variant =
 match-any; rejects corrupt entries where the de-hyphenated form ≠ the word.
-Current result (2026-09-05): vankatum **96.5%** (1,727 / 1,789) on the
-letter-preserving scope, excluding the 415 schwa words. The 62 residual
-mismatches are 37 morphological divisions (surname / adjective suffixes
-`-յան`, `-յա`, `-յալ`; `Բելուջ-ստան`), 19 `ևV` words where the gold writes
-the `ե-վ` split the pure mode cannot express, and 6 loanwords in `-իա` the gold
-keeps as one syllable. The schwa harness `playground/harness/schwa-validate.mjs`
-scores the orthographic mode at **87.3%** (365 / 418) exact.
+Current result (2026-12-16): vankatum **96.4%** (1,725 / 1,789) on the
+letter-preserving scope, excluding the 415 schwa words. Of the 64 mismatches, 19
+are `ևV` words where the gold writes the `ե-վ` split the pure mode cannot express
+and 6 are loanwords in `-իա` the gold keeps as one syllable; most of the rest are
+morphological divisions (suffixes `-յան`, `-յա`, `-յալ`; `Բելուջ-ստան`). Root
+breaks (SPEC.md "Compounds and prefixes") changed the verdict on six words: two
+gained, four lost (տրա-մադ-րել, տե-ղե-կատ-վու-թյուն), all of them words where the
+order allows the break the engine makes. The gold is not consistent here: it has
+տրա-մադ-րել but տրա-մա-դրու-թյուն. The schwa harness
+`playground/harness/schwa-validate.mjs` scores the orthographic mode at **88.8%**
+(371 / 418) exact.
 
 The same gold settled two rule questions empirically (see SPEC.md): every `և`
 before a vowel is divided `ե-վ` (24 : 0), and no word-final `Cք` cluster ever
 takes a schwa (0 : 84), while `Cյ` before a vowel stays together in the majority
 (147 : 35, the splits being the morphological suffixes above).
+
+### Manual hyphenations in ARLIS (2026-12-16)
+
+ARLIS is also evidence of where people break words: typists left hyphens and soft
+hyphens inside words when acts were laid out. Source: 213,032 Armenian acts from a
+local copy of ARLIS (487 M word tokens). A hyphenation counts when its joined form
+occurs in at least 20 acts and at least 20 times as often as the hyphenated form.
+Scripts: `playground/harness/arlis/`.
+
+| | hits | 0.2.4 | 0.3.0 |
+|---|---|---|---|
+| hyphen | 110,473 | 91.6% | **95.8%** |
+| soft hyphen | 10,406 | 92.3% | **93.8%** |
+
+These hits also guided the choice of roots in `src/roots.ts`, so the gain is
+in-sample: it shows that the list does what it was made for, not how it does on
+other text. The largest remaining groups are `Cյ` divided the other legal way
+(գործողութ-յան) and compounds whose second part opens on a vowel (օտար-երկրյա).
+
+How people divide one cluster after `ա`, before the root vs inside it: գր 876 : 68,
+դր 739 : 233, շնորհ 129 : 2, վճար 111 : 0, գծ 66 : 1, but ստ 13 : 572. Hence a list
+of roots and not a general rule. For տվ (435 : 353) and տր (85 : 128), which also
+end participle stems, only whole stems are listed. Candidates came from the corpus
+and were then read by hand; rules learned automatically from the same data found
+only about 30% of held-out root breaks and were dropped.
+
+Across the corpus the two changes touch 4.7% of word tokens: 21.3 M breaks moved
+to the root, 1.8 M were dropped because the line end would need a written `ը`.
+
+**WikiPron** (`https://github.com/CUNY-CL/wikipron`, CC BY-SA, evaluation only) is
+independent of the root list: aligned with the spelling, its transcriptions show
+where a schwa is pronounced. Schwa mode finds exactly the right places in **75.1%**
+of 3,377 words (70.3% in 0.2.4). The initial `ը` of `ստ-`, `սկ-` is left out of the
+comparison, because WikiPron does not transcribe it.
 
 ### Candidates — not yet used (future coverage / differential mining / morphology)
 
@@ -88,7 +126,7 @@ Basis for `docs/SPEC.md` and the algorithm.
 | Source | Used for | URL |
 |---|---|---|
 | **Տողադարձ — Armenian Wikipedia** | Core rule list + examples (single C, ≥2 C → last moves, schwa, compounds, acronyms). | `https://hy.wikipedia.org/wiki/Տողադարձ` |
-| **RA Minister of Education order «Տողադարձի մասին»** | Official RA hyphenation rules. | `http://www.irtek.am/views/act.aspx?aid=19824` · `https://iravaban.net/203649.html` |
+| **RA Minister of Education order «Տողադարձի մասին»** | Official RA hyphenation rules. | `https://www.arlis.am/hy/acts/19220` (order N 22-Ն, 14 January 2003, full text) · `https://iravaban.net/203649.html` |
 | **W3C / r12a — Armenian orthography notes** | Line-breaking, `ու` digraph, U+058A hyphen. | `https://r12a.github.io/scripts/armn/hy.html` |
 | **Sakayan — Eastern Armenian for the English-Speaking World** | Grammar reference for syllable rules. | (book) |
 | **Vaux 1998 — The Phonology of Armenian** | **Schwa (ը) epenthesis** algorithm (planned phase). | (book) |
@@ -133,12 +171,12 @@ wrong exception syntax).
 
 **Generalisation is held-out, not just on-corpus.** `tools/emit/verify.mjs`
 measures exact reproduction on the full training corpus (100%, by construction:
-46,749 patterns + 2,066 exceptions over 87,452 words / 209,887 break points).
+44,947 patterns + 1,888 exceptions over 87,452 words / 208,194 break points).
 To measure *unseen* words, `tools/emit/holdout.mjs` splits the corpus by content
-hash into train (~90%) and a held-out ~10% (8,687 words / 20,663 break points),
+hash into train (~90%) and a held-out ~10% (8,687 words / 20,550 break points),
 trains patterns on the train split only, then applies them to the held-out words:
-**98.47% recall, 99.64% precision, 95.6% of words broken exactly right**
-(2026-09-05). Held-out words are absent from the training dictionary, so patgen
+**98.47% recall, 99.69% precision, 95.8% of words broken exactly right**
+(2026-12-16). Held-out words are absent from the training dictionary, so patgen
 exceptions cannot memorise them — this is pure pattern generalisation,
 reproducible with `node tools/emit/holdout.mjs`.
 
@@ -156,11 +194,11 @@ semantics differently and is not a valid stand-in. Schwa rules are **whole-word
 anchored** (`.word.`) at priority 9 — local/substring rules interfere across words
 and can't be made mutually exclusive without patgen (which has no non-standard
 mode); whole-word anchoring collides on a word with two schwa breaks, so only
-single-schwa-break words are emitted. Result over the 87k corpus (2026-09-05):
-**0 spurious ը on 65,767 non-schwa words; 100% of 18,685 single-break schwa words
-covered; 3,000 words (13.8% of schwa words — several breaks, or a schwa only in
+single-schwa-break words are emitted. Result over the 87k corpus (2026-12-16):
+**0 spurious ը on 64,439 non-schwa words; 100% of 19,809 single-break schwa words
+covered; 3,204 words (13.9% of schwa words — several breaks, or a schwa only in
 the last syllable) defer to the runtime engine** (safe under-hyphenation). Schwa
-correctness is bounded by the engine's schwa syllabifier (87.3% vs gold).
+correctness is bounded by the engine's schwa syllabifier (88.8% vs gold).
 
 **No `ե-վ` break in any artifact.** The ligature `և` before a vowel splits as
 `Ե-րե-վան`, which changes text *after* the break. LibreOffice Writer cannot
@@ -180,7 +218,10 @@ columns of three widths: 3,626 line breaks, none outside the breaks the `.dic`
 allows (2026-10-31). In InDesign 2026 (21.6, Hunspell plugin re-signed by
 `install/indesign/macos.sh`) the same words were laid out through ExtendScript
 at two column widths: 1,118 line breaks, all where the `.dic` allows, and the
-schwa breaks drawn with their `ը` (`դասագըր-քային`). These checks are manual;
+schwa breaks drawn with their `ը` (`դասագըր-քային`). After compounds were divided
+at their roots, 1,081 words with a listed root were rendered in Writer at three
+widths: 1,940 line breaks, 315 of them with a written `ը`, none outside the
+allowed ones (2026-12-16; InDesign not repeated). These checks are manual;
 they are not part of CI.
 
 **.hyb is best-effort.** Chromium's Minikin trie packs each node into a 32-bit

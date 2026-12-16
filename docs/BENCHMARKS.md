@@ -54,19 +54,26 @@ edge case.
 ## Against human-curated syllabifications
 
 `playground/harness/benchmark.mjs` compares the engine with Wiktionary's
-hyphenation data (2,204 words): **96.5%** exact on the 1,789 words in the
-letter-preserving scope; the schwa mode reproduces **87.3%** of the 418 schwa
+hyphenation data (2,204 words): **96.4%** exact on the 1,789 words in the
+letter-preserving scope; the schwa mode reproduces **88.8%** of the 418 schwa
 words. What remains is morphology (`Պետ-րոս-յան`, compound boundaries) and the
 `ե-վ` split of `և` that only the `.dic` can express. Breakdown and the rule
 questions this data settled: [`SOURCES.md`](SOURCES.md) §B.
 
+## Against breaks made by hand
+
+In 110,473 manual hyphenations left in Armenian legal acts the engine allows the
+typist's break in **95.8%** of cases (91.6% before compounds were divided at their
+roots; the roots were chosen with this data in view). Method and caveats:
+[`SOURCES.md`](SOURCES.md) §B.
+
 ## Generated-pattern quality
 
 The pattern files vankatum emits reproduce the engine **100%** on the training
-corpus (87,452 words) and generalise to unseen words at **98.5% recall / 99.6%
+corpus (87,452 words) and generalise to unseen words at **98.5% recall / 99.7%
 precision** — held-out on an 8,687-word split selected by content hash, never
-seen in training, with 95.6% of those words broken exactly right. Reproduce with
+seen in training, with 95.8% of those words broken exactly right. Reproduce with
 `node tools/emit/holdout.mjs` (needs pypatgen). The `.dic` non-standard rules
-add **0 spurious `ը`** across ~66k non-schwa words while covering 100% of
+add **0 spurious `ը`** across ~64k non-schwa words while covering 100% of
 single-schwa-break words, plus the `և → ե-վ` split before vowels. Methodology
 and corpora: [`SOURCES.md`](SOURCES.md).
