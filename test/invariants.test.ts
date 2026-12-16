@@ -24,6 +24,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { breakPoints, syllabify, EASTERN, resolveOrthography, type Variant } from "../src/index.js";
 import { isArmenianWordMark, LIGATURE_EW, tokenize } from "../src/alphabet.js";
+import { rootBoundaries } from "../src/roots.js";
 
 const RUNS = 5000;
 const VARIANTS = ["eastern", "western"] as const satisfies ReadonlyArray<Variant>;
@@ -171,18 +172,39 @@ const ligatureIntact: Law = (w, variant) => {
   }
 };
 
-/** Every non-initial fragment carries an onset of at most one consonant. */
+/** A fragment starts with at most one consonant, unless it starts a listed root. */
 const onsetMax: Law = (w, variant) => {
-  const frags = syllabify(w, { variant });
-  for (let i = 1; i < frags.length; i++) {
-    expect(leadingConsonants(frags[i] as string, variant)).toBeLessThanOrEqual(1);
+  const roots = new Set(rootBoundaries([...w]));
+  let at = 0;
+  for (const fragment of syllabify(w, { variant })) {
+    if (at > 0 && !roots.has(at)) {
+      expect(leadingConsonants(fragment, variant)).toBeLessThanOrEqual(1);
+    }
+    at += [...fragment].length;
   }
 };
 
-/** With no min constraints, there is exactly one fragment per breakable nucleus (>=1). */
+/** Only a gap of three or more consonants can hide a schwa. */
+const hasWideGap = (w: string, variant: Variant): boolean => {
+  let consonants = 0;
+  for (const u of tokenize(w, resolveOrthography(variant))) {
+    consonants = u.kind === "consonant" ? consonants + 1 : 0;
+    if (consonants > 2) return true;
+  }
+  return false;
+};
+
+/**
+ * With no min constraints there is at most one fragment per breakable nucleus,
+ * and exactly one when no gap can hide a schwa and no root moves a break.
+ */
 const completeness: Law = (w, variant) => {
-  const frags = syllabify(w, { variant, leftmin: 0, rightmin: 0 });
-  expect(frags.length).toBe(expectedFragments(w, variant));
+  const fragments = syllabify(w, { variant, leftmin: 0, rightmin: 0 }).length;
+  const expected = expectedFragments(w, variant);
+  expect(fragments).toBeLessThanOrEqual(expected);
+  if (!hasWideGap(w, variant) && rootBoundaries([...w]).length === 0) {
+    expect(fragments).toBe(expected);
+  }
 };
 
 // --- The matrix -----------------------------------------------------------
@@ -208,10 +230,10 @@ const LAWS: readonly LawSpec[] = [
   { name: "եա/եօ digraph never split", law: eaEoIntact, on: ["messy", "structured"], variants: ["western"] },
   // Onset maximisation — `structured` is the strongest cluster stressor and
   // strictly supersedes `clean` here, so it runs there alone.
-  { name: "non-initial onset <= 1 consonant", law: onsetMax, on: ["structured"] },
+  { name: "non-initial onset <= 1 consonant outside roots", law: onsetMax, on: ["structured"] },
   // Completeness — `clean` uniquely reaches zero-nucleus words; `structured`
   // covers heavy digraph/glide/cluster/ligature words.
-  { name: "fragments == breakable nuclei (no mins)", law: completeness, on: ["clean", "structured"] },
+  { name: "one fragment per breakable nucleus (no mins)", law: completeness, on: ["clean", "structured"] },
 ];
 
 describe("core syllabifier invariants", () => {

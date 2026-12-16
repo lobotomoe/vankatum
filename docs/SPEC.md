@@ -41,6 +41,15 @@ Geminates fall out of the k≥2 rule automatically: բեր-րի.
 
 A word with one nucleus is a monosyllable and never breaks: մարդ, գիրք.
 
+Two refinements, both below: a compound is divided at its root (դարա-գլուխ, see
+"Compounds and prefixes"), and a break that would need a written `ը` at the line
+end is not made (ժո-ղովրդի, see "Hidden schwa at the line end").
+
+**`C` + `յ` is a choice.** The order allows both անկ-յուն and ան-կյուն, both
+գիտութ-յուն and գիտու-թյուն, both Հակոբ-յան and Հակո-բյան; only in compounds is
+the morpheme break the sole one (երկարա-կյաց, լեռնա-գյուղ). The engine always
+keeps `Cյ` together, which is right in every case.
+
 ### Ligature և before a vowel
 
 `և` + vowel is pronounced /ev/ + vowel with the `վ` as the onset of the next
@@ -158,17 +167,62 @@ The two modes share the same right-to-left syllabifier; only the rendering diffe
 
 **Validation:** the ~418 schwa words in the Wiktionary gold set
 (`playground/reference/wiktionary/`, harness `playground/harness/schwa-validate.mjs`)
-are the empirical oracle. The engine reproduces **87.3%** of them exactly. The
-residue is dominated by morphology the phonological pass cannot see — compound and
-prefix boundaries (բեն-զա-լը-ցա-կա-յան, ան-հը-րա-ժեշտ, հա-տա-պը-տուղ),
-reduplicated verbs (կըռ-կը-ռալ) and loanwords pronounced without a schwa
-(տրամ-վայ, ֆլեյ-տա) — the morphological layer below is where those belong. The
-gold is itself inconsistent on the word-initial sibilant rule (ըզ-գուշացում vs
-սը-պաս), so the RA rule stands as written.
+and the WikiPron pronunciations are the empirical oracles; results and the
+remaining errors are in SOURCES.md §B. The Wiktionary gold is itself inconsistent
+on the word-initial sibilant rule (ըզ-գուշացում vs սը-պաս), so the RA rule stands
+as written.
 
-## Compounds & prefixes — phase 2 (optional)
+### Hidden schwa at the line end
 
-Official rules permit **either** syllabic **or** morphological breaking: ան-ուրանալի *or* անու-րանալի; կաթն-ատամ *or* կաթնա-տամ. Phase 1 emits the syllabic break; a morphological exception layer can later prefer morpheme boundaries. The same layer would cover the surname / adjective suffixes `-յան`, `-յա`, `-յալ`, which the Wiktionary gold often divides morphologically (Պետ-րոս-յան) while the syllabic rule keeps `Cյ` together (Պետ-րո-սյան, like կյանք, բյուր, -ու-թյուն).
+The order writes the hidden `ը` in the syllables next to the break: ժողո-վըր-դի.
+The letter-preserving modes cannot, so they make no break there (ժո-ղովրդի,
+never *ժո-ղովր-դի). `hidesSchwa` in `src/sonority.ts` decides from the consonants
+left behind after the vowel: a schwa is needed where they rise into a sonorant
+(ժողովր-դի), or rise again after the first pair (հանգս-տի). It is not needed for
+
+- stops and fricatives side by side: օբյեկտ-ներ, էքս-պերտ, ուղեկց-վել;
+- a fricative + `մ` before a sonorant or a fricative: կողմ-նակի, կազմ-վել.
+
+This is more permissive than the coda template above, because a missed schwa and
+a lost break are weighed differently: the order itself prints կազմ-վել and
+կարմ-րել as correct next to կազմը-վել and կարմը-րել.
+
+## Compounds and prefixes
+
+Rule 3 of the order: a compound or prefixed word may be divided at the root, and
+the root's hidden `ը` is then **not** written: դարա-գլուխ, ան-վնաս,
+հաշվե-տվություն, շարա-դրել, գրա-քննիչ, փոխ-գնդապետ. The letter rule alone would
+cut the first syllable of the root (*դարագ-լուխ, *անվ-նաս). Nothing in the letters
+tells դարա-գլուխ from վագ-րեր, so `src/roots.ts` lists the roots that open on two
+consonants. A listed root is recognised
+
+- after a linking vowel `ա`, `ե`, `ո` with at least two letters before it
+  (փաստա-թղթերի); after `ի` only `-գրաֆ-` / `-գրամ` (միլի-գրամ);
+- after a listed prefix or first part at the start of the word (ան-, առ-, ընդ-,
+  ներ-, վեր-, փոխ-, օրենս-, ...);
+- in a listed stem, for roots too short to list alone (պատասխանա-տվություն,
+  վարձա-տրել);
+- after a first part with its own hidden schwa (ակն-կալել, ունկն-դրել), and in
+  reduplications (քաշ-քշել, վազ-վզել).
+
+In every case the root must contain a written vowel of its own, and a list of
+look-alikes (էլեկտրոն, ինտեգրում, ագրեսիա) is excluded.
+
+Where the order allows both the root and the syllable break (ան-օգուտ //
+անօ-գուտ, արագ-ընթաց), the engine gives the syllable break. For the
+roots գր and դր both are in use; the engine gives the root break, the more
+frequent one in hand-hyphenated ARLIS text (SOURCES.md §B), though Wiktionary
+often has the other (տրա-մադ-րել).
+
+`syllabifyWithSchwa` treats the root as a word of its own, so it keeps its schwa
+(դա-րա-գը-լուխ, ան-վը-նաս), except that գր / դր / տր / տվ before a vowel lose it
+after a linking vowel (ար-տադ-րել, տե-ղե-կատ-վա-կան).
+
+**Examples of the order that the engine does not produce** (a miss leaves the
+syllable break): բացա-տրական, երկնա-սլաց, համա-կրանք, հեծ-կլտոց, չարա-ճճի,
+մելո-դրամա, բջջա-պլազմա; in schwa mode the loanwords էլեկ-տըրական, ֆոքս-տըրոտ and
+the reduplications and reduced first parts դըռն-բաց, գըռ-գռալ, ճըռ-ճռոց. Of
+optional doublets (կարմ-րել // կարմը-րել) it writes one.
 
 ## Never break
 
@@ -204,8 +258,7 @@ sonority classes are shared unchanged.
 
 **Caveat (provisional).** `եա`/`եօ` are merged whenever the two letters are
 adjacent. Across a morpheme boundary they can be genuine hiatus (`/e.a/`), which
-this purely-orthographic pass cannot detect; the optional morphological layer
-(above) would resolve those. The Western gold set (`test/western.gold.ts`) is
+this purely-orthographic pass cannot detect. The Western gold set (`test/western.gold.ts`) is
 hand-derived from the rules and **pending native-speaker review**. Reformed
 ↔ classical *transliteration* is out of scope: the engine hyphenates classical
 text as written, it does not convert orthographies.
@@ -219,6 +272,6 @@ Sources for the classical↔reformed correspondences: en.wikipedia.org/wiki/Arme
 ## References
 
 - Տողադարձ — Armenian Wikipedia: https://hy.wikipedia.org/wiki/Տողադարձ
-- «Տողադարձի մասին» կանոնները (RA Minister of Education order): http://www.irtek.am/views/act.aspx?aid=19824
+- «Տողադարձի մասին», RA Minister of Education and Science order N 22-Ն of 14 January 2003, the full rule text: https://www.arlis.am/hy/acts/19220
 - W3C Armenian orthography notes: https://r12a.github.io/scripts/armn/hy.html
 - UAX #29 Unicode Text Segmentation (word boundaries; Armenian marks are word-internal): https://www.unicode.org/reports/tr29/

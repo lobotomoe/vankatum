@@ -12,6 +12,8 @@
 
 import { isArmenianUppercase, stripWordMarks, tokenize, type Unit } from "./alphabet.js";
 import { resolveOrthography, type Variant } from "./orthography.js";
+import { rootBoundaries } from "./roots.js";
+import { sonority } from "./sonority.js";
 
 const SCHWA = "ը";
 /** The schwa written into an all-caps word (ԳԸ-ՐԵԼ). */
@@ -25,22 +27,10 @@ const SCHWA_UPPER = "Ը";
 const APPENDIX = "ք";
 const MAX_CODA = 2;
 
-const GLIDES = new Set("յւ"); // ւ occurs standalone in classical orthography
-const LIQUIDS = new Set("րռլ");
-const NASALS = new Set("մն");
-const FRICATIVES = new Set("վզսժշղխհֆ");
 const STOPS = new Set("բպփգկքդտթձծցջճչ");
 const SIBILANTS = new Set("սշզժ");
 
-/** Sonority, high → low (5 = glide … 1 = stop/affricate). */
-function sonority(consonant: string): number {
-  const c = consonant.toLowerCase();
-  if (GLIDES.has(c)) return 5;
-  if (LIQUIDS.has(c)) return 4;
-  if (NASALS.has(c)) return 3;
-  if (FRICATIVES.has(c)) return 2;
-  return 1;
-}
+const sonorityOf = (unit: Unit): number => sonority(unit.text.toLowerCase());
 
 const isAppendix = (unit: Unit): boolean => unit.text.toLowerCase() === APPENDIX;
 
@@ -57,7 +47,7 @@ function extendsCoda(inner: Unit, coda: readonly Unit[]): boolean {
   const outermost = coda[coda.length - 1];
   const core = outermost !== undefined && isAppendix(outermost) ? coda.length - 1 : coda.length;
   if (core >= MAX_CODA) return false;
-  return sonority(inner.text) > sonority(innermost.text);
+  return sonorityOf(inner) > sonorityOf(innermost);
 }
 
 function syllabifyUnits(units: readonly Unit[], schwa: string): string[] {
@@ -177,6 +167,29 @@ function isAllCaps(chars: readonly string[]): boolean {
 }
 
 /**
+ * Roots that lose their schwa after a linking vowel: ար-տադ-րել, տե-ղե-կատ-վա-կան
+ * (but ընդ-գըր-կել after a consonant, and հաշ-վե-գըր-ված before one).
+ */
+const SCHWALESS_AFTER_VOWEL = /^[աեոի](?:[գդտ]ր|տվ)[աեէըիոօ]/u;
+
+/**
+ * Syllabify a word part by part: a compound's root keeps the schwa it has as a
+ * word of its own (դա-րա-գը-լուխ from գը-լուխ, not *դա-րագ-լուխ).
+ */
+function syllabifyParts(units: readonly Unit[], letters: readonly string[], schwa: string): string[] {
+  const syllables: string[] = [];
+  let from = 0;
+  for (const at of rootBoundaries(letters)) {
+    if (SCHWALESS_AFTER_VOWEL.test(letters.slice(at - 1, at + 3).join("").toLowerCase())) continue;
+    const to = units.findIndex((unit) => unit.start === at);
+    syllables.push(...syllabifyUnits(units.slice(from, to), schwa));
+    from = to;
+  }
+  syllables.push(...syllabifyUnits(units.slice(from), schwa));
+  return syllables;
+}
+
+/**
  * Syllabify a single Armenian word, inserting ը where the pronunciation requires
  * an epenthetic schwa. Letters other than the inserted ը are preserved; intra-word
  * marks stay attached to the letter they follow (ինչո՞ւ → ին, չո՞ւ).
@@ -184,7 +197,7 @@ function isAllCaps(chars: readonly string[]): boolean {
 export function syllabifyWithSchwa(word: string, variant?: Variant): string[] {
   const { chars, origin } = stripWordMarks(word);
   const schwa = isAllCaps(chars) ? SCHWA_UPPER : SCHWA;
-  const syllables = syllabifyUnits(tokenize(chars.join(""), resolveOrthography(variant)), schwa);
+  const syllables = syllabifyParts(tokenize(chars.join(""), resolveOrthography(variant)), chars, schwa);
   if (syllables.length === 0) return [word];
   if (origin.length === [...word].length) return syllables;
   return reattachMarks(word, chars, origin, syllables);

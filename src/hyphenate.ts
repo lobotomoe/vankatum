@@ -3,7 +3,9 @@
  *
  * Rule (docs/SPEC.md): between two nuclei the next syllable's onset is at most
  * one consonant — so for k consonants in the gap, only the last one moves to the
- * next line (k>=1), and adjacent vowels break between them (k=0). Two things
+ * next line (k>=1), and adjacent vowels break between them (k=0). Two cases
+ * differ: a compound is divided at a listed root (src/roots.ts), and no break is
+ * made where the line end would need a written ը (src/sonority.ts). Two things
  * never break: letter abbreviations (all-caps words, ԽՍՀՀ) and the ligature և
  * before a vowel (its syllable boundary lies inside the ligature, so no
  * letter-preserving break exists). Intra-word marks (ինչո՞ւ) are transparent.
@@ -17,6 +19,8 @@ import {
   type Unit,
 } from "./alphabet.js";
 import { resolveOrthography, type Variant } from "./orthography.js";
+import { rootBoundaries } from "./roots.js";
+import { hidesSchwa } from "./sonority.js";
 
 export interface HyphenateOptions {
   /** Minimum letters before the first break. Default 1 (Armenian-specific). A non-negative integer. */
@@ -81,19 +85,32 @@ function wordBreaks(word: readonly Unit[], leftmin: number, rightmin: number): n
   const wordStart = first.start;
   const wordLength = word.reduce((n, unit) => n + codepoints(unit), 0);
 
+  const letters = word.flatMap((unit) => [...unit.text]);
+  const roots = new Set(rootBoundaries(letters).map((at) => wordStart + at));
+
   const points: number[] = [];
   let prevNucleus: Unit | undefined;
   let gap: Unit[] = [];
+  let root: Unit | undefined;
   for (const unit of word) {
+    if (prevNucleus !== undefined && roots.has(unit.start)) root = unit;
     if (unit.kind === "consonant") {
       gap.push(unit);
       continue;
     }
-    if (prevNucleus !== undefined) {
+    if (root !== undefined) {
+      // A compound is divided at its root, whose own cluster stays whole
+      // (դարա-գլուխ). Decided here, at the root's vowel: without one the root
+      // would be a fragment with no syllable.
+      points.push(root.start);
+      root = undefined;
+    } else if (prevNucleus !== undefined) {
       const onset = gap.at(-1);
       if (onset !== undefined) {
         // Onset of this syllable = the last consonant of the gap; only it moves.
-        points.push(onset.start);
+        // Not when the consonants left behind hide a schwa: that break writes ը.
+        const left = gap.slice(0, -1).map((u) => u.text.toLowerCase());
+        if (!hidesSchwa(left, onset.text.toLowerCase())) points.push(onset.start);
       } else if (!isLigature(prevNucleus)) {
         // Hiatus: break between the vowels. Not after և — its v coda would have
         // to move to the next line, and it cannot be detached from the ligature.
